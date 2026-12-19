@@ -115,6 +115,38 @@
         </form>
         <details class="disclosure"><summary>공시 소비량 확인</summary><p><strong id="reported-consumption">16,566</strong>천 m³/년 · 수자원 공시의 ‘국내’ 행, ‘2025’ 열</p></details>
       </section>
+      <section class="card scenario-section" aria-labelledby="scenario-title">
+        <div class="scenario-heading">
+          <div>
+            <h2 id="scenario-title">반도체 물발자국 시나리오 계산기</h2>
+            <p class="subtext">공장 직접 소비(D)와 구매 전력 생산에 따른 간접 소비(I)의 하루 담수 소비량 (m³/일)</p>
+          </div>
+          <div class="scenario-legend" aria-label="범례">
+            <span><i class="swatch direct"></i>직접 소비 D</span>
+            <span><i class="swatch indirect"></i>전력 간접 소비 I</span>
+          </div>
+        </div>
+        <p id="scenario-load" role="status" class="notice">시나리오 자료를 불러오는 중입니다.</p>
+        <div id="scenario-content" class="scenario-grid" hidden>
+          <div class="scenario-table-wrap">
+            <table class="scenario-table">
+              <thead>
+                <tr>
+                  <th scope="col">시나리오</th>
+                  <th scope="col">직접 소비 D<br><span>(m³/일)</span></th>
+                  <th scope="col">간접 소비 I<br><span>(m³/일)</span></th>
+                  <th scope="col">합계 T<br><span>(m³/일)</span></th>
+                </tr>
+              </thead>
+              <tbody id="scenario-tbody"></tbody>
+            </table>
+            <p class="subtext scenario-formula">간접 소비 I = (E × c) / 1,000 &nbsp;·&nbsp; 합계 T = D + I</p>
+          </div>
+          <div class="scenario-chart-wrap">
+            <svg id="scenario-chart" class="scenario-chart" viewBox="0 0 460 280" role="img" aria-label="시나리오별 하루 담수 소비량 누적 막대그래프"></svg>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 </body>

@@ -13,6 +13,8 @@ const components = [
 ];
 const foodColumns = ["품목명", "생산지역", ...components.map(c => c.column), "원문단위", "발표연도", "산정범위", "자료명", "표쪽", "출처URL"];
 const productColumns = ["회사", "모델명", "인증연도", "기준단위", "인증값", "지표단위", "자료명", "출처URL", "수치표URL"];
+const scenarioColumns = ["scenario", "direct_m3_day", "power_kwh_day", "water_l_kwh"];
+const volumeFmt = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 let foods = [];
 let products = [];
 
@@ -158,6 +160,155 @@ async function loadProducts() {
   }
 }
 
+function requiredNonNegative(raw, label) {
+  if (raw === undefined || raw === null || raw.trim() === "") {
+    throw new Error("입력 오류: " + label + " 값이 비어 있습니다.");
+  }
+  const value = Number(raw);
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw.trim()) || !Number.isFinite(value) || value < 0) {
+    throw new Error("입력 오류: " + label + "에는 0 이상의 숫자만 입력해 주세요. (현재 값: '" + raw + "')");
+  }
+  return value;
+}
+
+function renderScenarioChart(rows) {
+  const svg = byId("scenario-chart");
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, text = "") => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text !== "") node.textContent = text;
+    return node;
+  };
+  svg.replaceChildren();
+
+  const W = 460, H = 280;
+  const pad = { top: 32, right: 24, bottom: 42, left: 62 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const maxTotal = Math.max(...rows.map(r => r.total), 10);
+  const step = maxTotal <= 20 ? 5 : maxTotal <= 60 ? 10 : maxTotal <= 120 ? 20 : Math.ceil(maxTotal / 5 / 10) * 10;
+  const yMax = Math.ceil(maxTotal / step) * step;
+  const yOf = val => pad.top + plotH - (val / yMax) * plotH;
+
+  // Y-axis unit label
+  svg.appendChild(el("text", {
+    x: 16, y: pad.top + plotH / 2,
+    transform: `rotate(-90 16 ${pad.top + plotH / 2})`,
+    "text-anchor": "middle", "font-size": 12, "font-weight": 650, fill: "#526158"
+  }, "m³/일"));
+
+  // Horizontal grid lines & Y ticks
+  for (let v = 0; v <= yMax + 1e-9; v += step) {
+    const y = yOf(v);
+    svg.appendChild(el("line", {
+      x1: pad.left, x2: W - pad.right, y1: y, y2: y,
+      stroke: v === 0 ? "#8d9c92" : "#dfe5db", "stroke-width": v === 0 ? 1.4 : 1
+    }));
+    svg.appendChild(el("text", {
+      x: pad.left - 8, y: y + 4,
+      "text-anchor": "end", "font-size": 11.5, fill: "#526158"
+    }, String(Math.round(v * 100) / 100)));
+  }
+
+  // Y-axis line
+  svg.appendChild(el("line", {
+    x1: pad.left, x2: pad.left, y1: pad.top, y2: pad.top + plotH,
+    stroke: "#8d9c92", "stroke-width": 1.4
+  }));
+
+  // Bars
+  const slotW = plotW / rows.length;
+  const barW = Math.min(68, slotW * 0.54);
+  rows.forEach((row, i) => {
+    const cx = pad.left + slotW * (i + 0.5);
+    const x = cx - barW / 2;
+    const y0 = yOf(0);
+    const yD = yOf(row.direct);
+    const yT = yOf(row.total);
+    const hD = y0 - yD;
+    const hI = yD - yT;
+
+    // Direct bar (bottom)
+    if (hD > 0) {
+      svg.appendChild(el("rect", { x, y: yD, width: barW, height: hD, fill: "#193f37" }));
+      if (hD >= 18) {
+        svg.appendChild(el("text", {
+          x: cx, y: yD + hD / 2 + 4,
+          "text-anchor": "middle", "font-size": 11, "font-weight": 650, fill: "#ffffff"
+        }, volumeFmt.format(row.direct)));
+      }
+    }
+    // Indirect bar (top, stacked on D)
+    if (hI > 0) {
+      svg.appendChild(el("rect", { x, y: yT, width: barW, height: hI, fill: "#52adc2", rx: 2 }));
+      if (hI >= 18) {
+        svg.appendChild(el("text", {
+          x: cx, y: yT + hI / 2 + 4,
+          "text-anchor": "middle", "font-size": 11, "font-weight": 650, fill: "#0f2d33"
+        }, volumeFmt.format(row.indirect)));
+      }
+    }
+    // Total value label above bar
+    svg.appendChild(el("text", {
+      x: cx, y: yT - 7,
+      "text-anchor": "middle", "font-size": 12, "font-weight": 750, fill: "#1b3028"
+    }, volumeFmt.format(row.total)));
+
+    // Scenario label on X-axis
+    svg.appendChild(el("text", {
+      x: cx, y: pad.top + plotH + 22,
+      "text-anchor": "middle", "font-size": 12.5, "font-weight": 650, fill: "#1b3028"
+    }, row.scenario));
+  });
+}
+
+async function loadScenarios() {
+  const status = byId("scenario-load");
+  const content = byId("scenario-content");
+  try {
+    const raw = await readTable("./data/scenarios.csv", scenarioColumns);
+    const scenarios = raw.map((row, index) => {
+      const name = (row.scenario ?? "").trim();
+      if (!name) throw new Error("입력 오류: " + (index + 1) + "번째 행의 scenario 이름이 비어 있습니다.");
+      const direct = requiredNonNegative(row.direct_m3_day, name + "의 공장 직접 소비(direct_m3_day)");
+      const power = requiredNonNegative(row.power_kwh_day, name + "의 구매 전력(power_kwh_day)");
+      const factor = requiredNonNegative(row.water_l_kwh, name + "의 전력 물 소비계수(water_l_kwh)");
+      const indirect = (power * factor) / 1000;
+      const total = direct + indirect;
+      return { scenario: name, direct, power, factor, indirect, total };
+    });
+
+    const tbody = byId("scenario-tbody");
+    tbody.replaceChildren(...scenarios.map(row => {
+      const tr = document.createElement("tr");
+      const cells = [
+        { text: row.scenario },
+        { text: volumeFmt.format(row.direct) },
+        { text: volumeFmt.format(row.indirect) },
+        { text: volumeFmt.format(row.total), cls: "total-cell" },
+      ];
+      for (const c of cells) {
+        const td = document.createElement("td");
+        td.textContent = c.text;
+        if (c.cls) td.className = c.cls;
+        tr.appendChild(td);
+      }
+      return tr;
+    }));
+    renderScenarioChart(scenarios);
+    status.hidden = true;
+    delete status.dataset.state;
+    content.hidden = false;
+  } catch (error) {
+    status.dataset.state = "error";
+    status.hidden = false;
+    content.hidden = true;
+    put("scenario-load", "시나리오 CSV를 처리할 수 없습니다. " + error.message);
+  }
+}
+
 const tabs = [byId("tab-food"), byId("tab-industry")];
 function activate(index) {
   tabs.forEach((tab, i) => {
@@ -209,3 +360,4 @@ byId("product-select").addEventListener("change", showProduct);
 byId("quantity").addEventListener("input", showProduct);
 loadFoods();
 loadProducts();
+loadScenarios();

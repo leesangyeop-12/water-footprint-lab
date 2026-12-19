@@ -118,13 +118,32 @@ summary { padding: 11px 0; font-weight: 650; }
 .disclosure { margin-top: 10px; font-size: 14px; }
 .disclosure > p { padding-bottom: 4px; }
 .notice { border-left: 3px solid #b6a454; padding: 9px 12px; margin-bottom: 12px; background: #fff7d8; overflow-wrap: anywhere; }
+.notice[data-state="error"] { border-left-color: var(--error); background: #fdecea; color: var(--error); font-weight: 600; }
+.scenario-section { margin-top: 16px; }
+.scenario-heading { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.scenario-legend { display: flex; gap: 16px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.scenario-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.swatch.direct { background: var(--brand); }
+.swatch.indirect { background: #52adc2; }
+.scenario-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: center; }
+.scenario-table-wrap { overflow-x: auto; }
+.scenario-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.scenario-table th, .scenario-table td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+.scenario-table th:first-child, .scenario-table td:first-child { text-align: left; font-weight: 650; }
+.scenario-table thead th { background: #eef2e9; color: var(--ink); font-weight: 700; border-top: 2px solid var(--brand); }
+.scenario-table thead th span { font-size: 12px; font-weight: 500; color: var(--muted); }
+.scenario-table td.total-cell { font-weight: 750; color: var(--brand); }
+.scenario-formula { margin-top: 10px; font-size: 13px; }
+.scenario-chart-wrap { width: 100%; }
+.scenario-chart { width: 100%; height: auto; display: block; background: #fbfcf7; border: 1px solid var(--line); border-radius: 10px; }
 @media (max-width: 720px) {
   .wrap { width: calc(100% - 36px); }
   .masthead-inner { min-height: 58px; }
   .course { font-size: 15px; gap: 8px; }
   .course img { width: 32px; height: 32px; }
   .university { font-size: 12px; }
-  .workbench, .detail-grid, .product-source { grid-template-columns: minmax(0,1fr); }
+  .workbench, .detail-grid, .product-source, .scenario-grid { grid-template-columns: minmax(0,1fr); }
   .workbench, .detail-grid, .product-source { gap: 12px; }
   .workbench, .detail-grid { align-items: start; }
   .tabs { margin-top: 14px; gap: 21px; }
